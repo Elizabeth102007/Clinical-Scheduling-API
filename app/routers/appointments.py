@@ -39,7 +39,7 @@ async def get_appointments(session: AsyncSessionDep,
     stmt = select(Appointment)
     if patient_id is not None:
         stmt = stmt.where(Appointment.patient_id==patient_id)
-    stmt = stmt.offset(offset).limit(limit)
+    stmt = stmt.order_by(Appointment.id).offset(offset).limit(limit)
     result = await session.exec(stmt)
     appointments = result.all()
     return appointments

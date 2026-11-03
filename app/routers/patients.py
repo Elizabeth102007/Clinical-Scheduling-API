@@ -30,7 +30,7 @@ async def create_patient(session: AsyncSessionDep, patientcreate:PatientCreate):
 async def get_patients(session: AsyncSessionDep, 
                        offset: int= 0, 
                        limit: Annotated[int, Query(le=100)]= 100):
-    statement = select(Patient).offset(offset).limit(limit)
+    statement = select(Patient).order_by(Patient.id).offset(offset).limit(limit)
     result = await session.exec(statement)
     patients = result.all()
     return patients
