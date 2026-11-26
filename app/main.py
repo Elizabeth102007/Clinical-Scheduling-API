@@ -21,7 +21,7 @@ def validate_api_key(x_api_key: str | None = Depends(api_key_header),
         )
     incoming_key_bytes = x_api_key.encode("utf-8")
     secret_key_bytes = settings.API_KEY.get_secret_value().encode("utf-8")
-    
+ 
     # Securely compare byte strings to eliminate 500 errors and timing exploits
     is_valid = secrets.compare_digest(incoming_key_bytes, secret_key_bytes)
     if not is_valid:
