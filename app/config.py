@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     API_KEY: SecretStr
     DB_POOL_SIZE: int = 5          
     DB_MAX_OVERFLOW: int = 10 
-    
+
     model_config= SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
