@@ -54,6 +54,8 @@ Authentication is handled using an API key supplied through the `X-Api-Key` requ
 * Environment-based configuration
 * Automatic database table creation during application startup
 * Interactive API documentation through Swagger UI
+* Public health check endpoint
+* Containerised setup with Docker and Docker Compose
 
 ## API Endpoints
 
@@ -76,6 +78,12 @@ Authentication is handled using an API key supplied through the `X-Api-Key` requ
 | `GET`    | `/appointments/{appointment_id}` | Get a specific appointment |
 | `PATCH`  | `/appointments/{appointment_id}` | Update an appointment      |
 | `DELETE` | `/appointments/{appointment_id}` | Delete an appointment      |
+
+### Health
+
+| Method | Endpoint  | Description                            |
+| ------ | --------- | -------------------------------------- |
+| `GET`  | `/health` | Check that the API is running (no key) |
 
 ## Query Parameters
 
@@ -103,7 +111,7 @@ The maximum `limit` is restricted to **100**.
 
 ## Authentication
 
-All API routes require an API key.
+All patient and appointment routes require an API key. The `/health` endpoint is public.
 
 The key is supplied through the request header:
 
@@ -128,6 +136,8 @@ For example, patient creation validates:
 * `full_name` — 2–130 characters
 * `age` — greater than 0
 * `diagnosis` — required
+
+Appointment creation validates `doctor_name` (2–140 characters).
 
 Appointment data includes:
 
@@ -173,8 +183,16 @@ Clinical-Scheduling-API/
 │   ├── main.py
 │   └── __init__.py
 │
-├── .env
+├── docker/
+│   └── init/
+│       └── 01-create-app-user.sql
+│
+├── .dockerignore
+├── .env.example
 ├── .gitignore
+├── compose.yaml
+├── Dockerfile
+├── LATER.md
 ├── requirements.txt
 └── README.md
 ```
@@ -192,26 +210,67 @@ This separation keeps routing, database configuration, data models, and applicat
 
 ## Environment Variables
 
-The application expects configuration through a `.env` file.
+The application is configured through a `.env` file. Copy the example file and fill in your values:
 
-Example:
-
-```env
-APP_NAME=Clinical Scheduling API
-ENVIRONMENT=development
-PORT=8000
-DATABASE_URL=postgresql+asyncpg://username:password@localhost/database_name
-API_KEY=your-secret-api-key
+```bash
+cp .env.example .env
 ```
+
+| Variable            | Purpose                                                    |
+| ------------------- | ---------------------------------------------------------- |
+| `APP_NAME`          | Application title                                          |
+| `ENVIRONMENT`       | `development`, `production` or `testing`                   |
+| `API_KEY`           | Key clients send in `X-Api-Key`                            |
+| `API_PORT`          | Port on your machine when using Docker                     |
+| `DB_POOL_SIZE`      | Database connection pool size                              |
+| `DB_MAX_OVERFLOW`   | Extra connections allowed above the pool size              |
+| `POSTGRES_DB`       | Database name                                              |
+| `POSTGRES_USER`     | PostgreSQL administrator username                          |
+| `POSTGRES_PASSWORD` | PostgreSQL administrator password                          |
+| `DB_USER`           | Application database username                              |
+| `DB_PASSWORD`       | Application database password                              |
+| `DATABASE_URL`      | Connection URL, only for running without Docker            |
+
+Avoid `@`, `:`, `/` and `#` in the database password, because they can break the connection URL.
 
 **Do not commit `.env` to GitHub.** It contains secrets and environment-specific configuration.
 
-## Installation
+## Run With Docker
+
+You need Docker with Docker Compose.
+
+```bash
+git clone https://github.com/Elizabeth102007/Clinical-Scheduling-API.git
+cd Clinical-Scheduling-API
+cp .env.example .env   # fill in your values
+docker compose up --build
+```
+
+The API is available at `http://localhost:<API_PORT>` and the docs at `http://localhost:<API_PORT>/docs`.
+
+To sync code changes into the container while developing:
+
+```bash
+docker compose up --watch
+```
+
+The setup includes:
+
+* A multi-stage image that runs the API as a non-root user
+* PostgreSQL 16 with a persistent volume
+* A separate database user for the application
+* A database health check that the API waits for before starting
+
+The user creation script only runs when the database volume is empty. Changing `DB_USER` or `DB_PASSWORD` later does not update an existing database.
+
+## Run Without Docker
+
+### Installation
 
 Clone the repository and enter the project directory:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Elizabeth102007/Clinical-Scheduling-API.git
 cd Clinical-Scheduling-API
 ```
 
@@ -231,13 +290,13 @@ pip install -r requirements.txt
 
 The project includes a `requirements.txt` file containing the required Python dependencies.
 
-## Database Setup
+### Database Setup
 
 Make sure PostgreSQL is running and that the database specified in `DATABASE_URL` exists.
 
 The application creates the required SQLModel tables when it starts.
 
-## How To Run
+### How To Run
 
 The project uses the FastAPI CLI:
 
@@ -315,11 +374,9 @@ The API uses standard HTTP status codes to communicate the result of requests:
 * Add doctor management
 * Add appointment conflict detection
 * Prevent overlapping appointments
-* Add appointment status validation using enums
 * Add database migrations with Alembic
 * Add automated tests with Pytest
 * Add structured logging
 * Add centralized exception handling
-* Add Docker support
 * Add deployment configuration
 * Add production-ready database configuration and connection management
