@@ -30,17 +30,10 @@ def validate_api_key(x_api_key: str | None = Depends(api_key_header),
             detail="Invalid API key"
         )
 
-async def init_db():
-    engine = get_engine()
-    async with engine.begin() as conn:
-          await conn.run_sync(SQLModel.metadata.create_all)
-    
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
       settings = get_settings()
       app.title = settings.APP_NAME
-      await init_db()
       yield
       await get_engine().dispose()
 
