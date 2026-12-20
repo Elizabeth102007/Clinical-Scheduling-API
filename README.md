@@ -316,7 +316,11 @@ Interactive API documentation is available at:
 http://127.0.0.1:8000/docs
 ```
 
+Deployed API(docs) available at:
+https://clinical-scheduling-api.onrender.com/docs
+
 The Swagger UI can be used to test the endpoints and provide the required API key.
+
 
 ## HTTP Status Codes
 
