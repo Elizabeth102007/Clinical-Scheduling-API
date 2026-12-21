@@ -8,7 +8,10 @@ import secrets
 from app.config import get_settings
 from app.database import get_engine
 from app.routers import patients, appointments
+from app.logging_config import setup_logging
 
+_settings = get_settings()
+setup_logging(_settings.LOG_LEVEL, _settings.LOG_FORMAT)
 
 api_key_header = APIKeyHeader(name= "X-Api-Key", auto_error=False)
 

@@ -3,6 +3,7 @@ from functools import lru_cache
 from enum import Enum
 from pydantic import PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Literal
 
 # .parent is the app/ directory
 # .parent.parent is the project root directory
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     API_KEY: SecretStr
     DB_POOL_SIZE: int = 5          
     DB_MAX_OVERFLOW: int = 10 
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    LOG_FORMAT: Literal["text", "json"] = "text"
 
     model_config= SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
