@@ -294,7 +294,7 @@ The project includes a `requirements.txt` file containing the required Python de
 
 Make sure PostgreSQL is running and that the database specified in `DATABASE_URL` exists.
 
-The application creates the required SQLModel tables when it starts.
+
 
 ### How To Run
 
@@ -321,6 +321,40 @@ https://clinical-scheduling-api.onrender.com/docs
 
 The Swagger UI can be used to test the endpoints and provide the required API key.
 
+## Database Migrations
+
+The schema is managed with Alembic. Tables are not created at app startup.
+Every command needs a target: `-x target=local` or `-x target=render`.
+
+**Docker**
+```bash
+docker compose up --build -d
+docker compose exec api alembic -x target=local upgrade head
+```
+
+**Without Docker**
+```bash
+alembic -x target=local upgrade head
+```
+
+**Render** (run from your machine)
+Create `.env.render` (never commit it):
+```
+RENDER_DATABASE_URL=<external database URL from Render>
+```
+```bash
+alembic -x target=render upgrade head
+```
+
+**New migration** (run on your machine so the file is saved in the repo)
+```bash
+alembic -x target=local revision --autogenerate -m "describe change"
+```
+Review the file before applying it. If using the Compose database,
+`DATABASE_URL` must point to `localhost:5433`.
+
+**Existing tables created before Alembic:** if they match the baseline
+exactly, run `stamp head` once instead of `upgrade head`.
 
 ## HTTP Status Codes
 
@@ -378,9 +412,6 @@ The API uses standard HTTP status codes to communicate the result of requests:
 * Add doctor management
 * Add appointment conflict detection
 * Prevent overlapping appointments
-* Add database migrations with Alembic
 * Add automated tests with Pytest
 * Add structured logging
 * Add centralized exception handling
-* Add deployment configuration
-* Add production-ready database configuration and connection management
