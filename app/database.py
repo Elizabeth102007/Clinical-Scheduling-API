@@ -9,7 +9,8 @@ def get_engine() :
     settings = get_settings()
     engine = create_async_engine(str(settings.DATABASE_URL), 
                              pool_size=settings.DB_POOL_SIZE, 
-                             max_overflow=settings.DB_MAX_OVERFLOW)
+                             max_overflow=settings.DB_MAX_OVERFLOW,
+                             hide_parameters=True)
     
     return engine
 

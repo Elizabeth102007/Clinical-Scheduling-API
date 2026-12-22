@@ -1,417 +1,287 @@
 # Clinical Scheduling API
 
-
-The project was built to practice moving from simple in-memory APIs to a more realistic backend architecture with **asynchronous database operations, persistent data storage, authentication, validation, pagination, and modular API routing**.
-
-## How It Works
-
-The API manages two main resources:
-
-* **Patients** — stores patient information such as name, age, diagnosis, and active status.
-* **Appointments** — stores appointments associated with patients, including the doctor, appointment time, reason, and status.
-
-The application uses **PostgreSQL** for persistent storage and **SQLModel with SQLAlchemy's asynchronous engine** for database operations.
-
-Authentication is handled using an API key supplied through the `X-Api-Key` request header.
+A FastAPI backend for managing patient records and appointments. The project uses PostgreSQL for persistent storage, SQLModel/SQLAlchemy for asynchronous database access, Alembic for schema migrations, and API-key authentication for protected endpoints.
 
 ## Features
 
-### Patient Management
-
-* Create a patient
-* Retrieve all patients
-* Retrieve a patient by ID
-* Update patient information
-* Delete a patient
-* Validate patient input
-* Paginate patient results
-
-### Appointment Management
-
-* Create an appointment
-* Retrieve all appointments
-* Retrieve an appointment by ID
-* Filter appointments by patient ID
-* Update appointment information
-* Delete an appointment
-* Validate that the referenced patient exists
-* Paginate appointment results
-
-### API & Backend Features
-
-* RESTful API design
-* Asynchronous request handling
-* PostgreSQL database integration
-* SQLModel ORM
-* Pydantic-based validation
-* API-key authentication
-* Dependency injection
-* Modular routers
-* Pagination with `offset` and `limit`
-* Query parameter filtering
-* HTTP exception handling
-* Appropriate HTTP status codes
-* Environment-based configuration
-* Automatic database table creation during application startup
-* Interactive API documentation through Swagger UI
-* Public health check endpoint
-* Containerised setup with Docker and Docker Compose
-
-## API Endpoints
-
 ### Patients
-
-| Method   | Endpoint                 | Description            |
-| -------- | ------------------------ | ---------------------- |
-| `POST`   | `/patients/`             | Create a patient       |
-| `GET`    | `/patients/`             | Get patients           |
-| `GET`    | `/patients/{patient_id}` | Get a specific patient |
-| `PATCH`  | `/patients/{patient_id}` | Update a patient       |
-| `DELETE` | `/patients/{patient_id}` | Delete a patient       |
+- Create, list, retrieve, update, and delete patient records.
+- Paginated listing with `offset` and `limit`.
 
 ### Appointments
+- Create, list, retrieve, update, and delete appointments.
+- Filter appointments by `patient_id`.
+- Validate that the referenced patient exists when creating an appointment.
+- Paginated listing with `offset` and `limit`.
 
-| Method   | Endpoint                         | Description                |
-| -------- | -------------------------------- | -------------------------- |
-| `POST`   | `/appointments/`                 | Create an appointment      |
-| `GET`    | `/appointments/`                 | Get appointments           |
-| `GET`    | `/appointments/{appointment_id}` | Get a specific appointment |
-| `PATCH`  | `/appointments/{appointment_id}` | Update an appointment      |
-| `DELETE` | `/appointments/{appointment_id}` | Delete an appointment      |
+### API and operations
+- FastAPI routers and dependency injection.
+- Pydantic/SQLModel request validation and separate create/read/update schemas.
+- PostgreSQL with asynchronous SQLAlchemy sessions.
+- Alembic-managed database migrations; tables are not created automatically at application startup.
+- API-key authentication through the `X-Api-Key` header.
+- Public `/health` endpoint.
+- Docker and Docker Compose setup.
+- Central logging configuration with text and JSON output.
+- Request logging with request IDs, HTTP method, route template, status code, and duration.
+- Separate business-event logs for successful patient and appointment mutations.
 
-### Health
+## Technology stack
 
-| Method | Endpoint  | Description                            |
-| ------ | --------- | -------------------------------------- |
-| `GET`  | `/health` | Check that the API is running (no key) |
+- Python 3.12
+- FastAPI and Uvicorn
+- PostgreSQL 16 (Docker Compose)
+- SQLModel and SQLAlchemy async
+- asyncpg
+- Alembic
+- Pydantic Settings
+- Docker / Docker Compose
 
-## Query Parameters
+## API endpoints
 
-The API supports pagination on patient and appointment listings.
+All `/patients/` and `/appointments/` endpoints require a valid API key. `/health` is public.
 
-Example:
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/patients/` | Create a patient |
+| `GET` | `/patients/` | List patients |
+| `GET` | `/patients/{patient_id}` | Retrieve a patient |
+| `PATCH` | `/patients/{patient_id}` | Update a patient |
+| `DELETE` | `/patients/{patient_id}` | Delete a patient |
+| `POST` | `/appointments/` | Create an appointment |
+| `GET` | `/appointments/` | List appointments; optionally filter by patient |
+| `GET` | `/appointments/{appointment_id}` | Retrieve an appointment |
+| `PATCH` | `/appointments/{appointment_id}` | Update an appointment |
+| `DELETE` | `/appointments/{appointment_id}` | Delete an appointment |
+| `GET` | `/health` | Public health check |
+
+The list endpoints accept `offset` and `limit`; `limit` cannot exceed 100. The appointment list also accepts `patient_id`.
+
+Example requests:
 
 ```text
 GET /patients/?offset=0&limit=20
-```
-
-Appointments can additionally be filtered by patient:
-
-```text
-GET /appointments/?patient_id=1
-```
-
-The appointment endpoint also supports pagination:
-
-```text
 GET /appointments/?patient_id=1&offset=0&limit=20
 ```
 
-The maximum `limit` is restricted to **100**.
-
 ## Authentication
 
-All patient and appointment routes require an API key. The `/health` endpoint is public.
+Send the API key in the `X-Api-Key` header:
 
-The key is supplied through the request header:
-
-```text
+```http
 X-Api-Key: your-api-key
 ```
 
-Requests with a missing or invalid API key receive:
+Missing or invalid keys receive `401 Unauthorized`. The key is loaded from the `API_KEY` environment variable and is not hard-coded in the application. Do not commit real keys or `.env` files.
 
-```text
-401 Unauthorized
+## Logging
+
+Logging is configured centrally in `app/logging_config.py`. The process entry point, `run.py`, loads the settings and configures logging before importing and starting Uvicorn.
+
+Configure logging with:
+
+| Variable | Values | Default | Purpose |
+|---|---|---|---|
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` | Minimum log level |
+| `LOG_FORMAT` | `text`, `json` | `text` | Log output format |
+
+Two formats are supported:
+
+- `text`: readable timestamp, level, logger name, and message.
+- `json`: structured records containing timestamp, level, logger, and message, plus approved event metadata.
+
+### Log categories
+
+The application uses separate named loggers for different responsibilities:
+
+- `app.middleware.request_logging`: records completion of HTTP requests and unhandled request exceptions.
+- `app.routers.patients`: records successful patient creation, update, and deletion.
+- `app.routers.appointments`: records successful appointment creation, update, and deletion.
+- `app.main`: records authentication failures and application lifecycle events.
+
+A successful mutation can therefore produce two records: a router-level business event and a middleware-level HTTP completion event. Both records carry the same `request_id`, allowing them to be correlated. The middleware also returns that ID in the `X-Request-ID` response header.
+
+Request logs record the HTTP method, route template, response status, and duration. They do not record request or response bodies or raw query strings. Business-event logs do not include patient or appointment field values. JSON logging uses an allowlist for additional fields. Exception tracebacks omit exception messages to reduce the risk of exposing sensitive values.
+
+These are operational application logs. They are not a substitute for a healthcare audit trail, access history, or a complete data-governance policy.
+
+## Database migrations
+
+Alembic manages the database schema. The migration environment requires an explicit target so a command cannot silently select a database:
+
+- `-x target=local` uses `DATABASE_URL` from the normal application settings.
+- `-x target=render` reads `RENDER_DATABASE_URL` from `.env.render`.
+
+### Apply migrations locally
+
+Without Docker:
+
+```bash
+alembic -x target=local upgrade head
 ```
 
-The API key is loaded from environment configuration rather than being hard-coded into the application.
+With Docker Compose:
 
-## Data Validation
-
-Request and response schemas are separated from the database models.
-
-For example, patient creation validates:
-
-* `full_name` — 2–130 characters
-* `age` — greater than 0
-* `diagnosis` — required
-
-Appointment creation validates `doctor_name` (2–140 characters).
-
-Appointment data includes:
-
-* Patient ID
-* Doctor name
-* Appointment time
-* Appointment reason
-* Appointment status
-
-Partial updates are supported through dedicated update schemas.
-
-## Database
-
-The project uses **PostgreSQL** as its persistent database.
-
-SQLModel provides the database models and integrates with SQLAlchemy for asynchronous database access.
-
-The application uses:
-
-* `AsyncSession`
-* `create_async_engine`
-* `async_sessionmaker`
-* SQLModel queries
-* Foreign-key relationships between appointment records and patients
-
-An appointment cannot be created for a patient that does not exist. The API checks the patient ID before creating the appointment and returns `404 Not Found` when the patient cannot be found.
-
-## Project Structure
-
-```text
-Clinical-Scheduling-API/
-│
-├── app/
-│   ├── routers/
-│   │   ├── appointments.py
-│   │   ├── patients.py
-│   │   └── __init__.py
-│   │
-│   ├── config.py
-│   ├── database.py
-│   ├── models.py
-│   ├── schemas.py
-│   ├── main.py
-│   └── __init__.py
-│
-├── docker/
-│   └── init/
-│       └── 01-create-app-user.sql
-│
-├── .dockerignore
-├── .env.example
-├── .gitignore
-├── compose.yaml
-├── Dockerfile
-├── LATER.md
-├── requirements.txt
-└── README.md
+```bash
+docker compose up --build -d
+# Apply from inside the API container
+docker compose exec api alembic -x target=local upgrade head
 ```
 
-### Architecture
+### Create a migration
 
-* **`main.py`** — creates the FastAPI application, authentication dependency, database startup lifecycle, and router registration.
-* **`routers/`** — contains the API endpoints for patients and appointments.
-* **`models.py`** — defines the SQLModel database tables.
-* **`schemas.py`** — defines request and response models.
-* **`database.py`** — configures the asynchronous PostgreSQL engine and database sessions.
-* **`config.py`** — manages application settings and environment variables.
+Generate the migration from the current SQLModel metadata, then inspect and edit the generated file before applying it:
 
-This separation keeps routing, database configuration, data models, and application configuration from being placed in one large file.
+```bash
+alembic -x target=local revision --autogenerate -m "describe the schema change"
+alembic -x target=local upgrade head
+```
 
-## Environment Variables
+Autogenerate is a starting point, not a replacement for reviewing migration operations, especially for database-specific objects such as PostgreSQL enums.
 
-The application is configured through a `.env` file. Copy the example file and fill in your values:
+### Render database migrations
+
+Create a local `.env.render` file containing the external Render database URL:
+
+```dotenv
+RENDER_DATABASE_URL=your_render_external_database_url
+```
+
+Then run:
+
+```bash
+alembic -x target=render upgrade head
+```
+
+For Render write commands (`upgrade`, `downgrade`, and `stamp`), the migration environment asks for the database name as confirmation. Never commit `.env.render` or expose its connection string. Existing tables created before Alembic should only be stamped when their schema has been verified to match the baseline migration.
+
+## Run locally without Docker
+
+### Requirements
+
+- Python 3.12
+- PostgreSQL accessible from the machine
+
+Clone the repository and create a virtual environment:
+
+```bash
+git clone https://github.com/Elizabeth102007/Clinical-Scheduling-API.git
+cd Clinical-Scheduling-API
+python -m venv .venv
+source .venv/bin/activate  # macOS/Linux
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Edit `.env` and provide at least:
+
+- `DATABASE_URL`: an async SQLAlchemy URL, for example `postgresql+asyncpg://USER:PASSWORD@localhost:5432/DATABASE`.
+- `API_KEY`: a strong secret value.
+
+Ensure the PostgreSQL database and user exist, then apply migrations and start the application:
+
+```bash
+alembic -x target=local upgrade head
+python run.py
+```
+
+By default, `run.py` listens on port `8080`; set `PORT` to change it. Open `http://localhost:8080/docs` for Swagger UI.
+
+## Run with Docker Compose
+
+You need Docker and the Docker Compose plugin. Create and configure the environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-| Variable            | Purpose                                                    |
-| ------------------- | ---------------------------------------------------------- |
-| `APP_NAME`          | Application title                                          |
-| `ENVIRONMENT`       | `development`, `production` or `testing`                   |
-| `API_KEY`           | Key clients send in `X-Api-Key`                            |
-| `API_PORT`          | Port on your machine when using Docker                     |
-| `DB_POOL_SIZE`      | Database connection pool size                              |
-| `DB_MAX_OVERFLOW`   | Extra connections allowed above the pool size              |
-| `POSTGRES_DB`       | Database name                                              |
-| `POSTGRES_USER`     | PostgreSQL administrator username                          |
-| `POSTGRES_PASSWORD` | PostgreSQL administrator password                          |
-| `DB_USER`           | Application database username                              |
-| `DB_PASSWORD`       | Application database password                              |
-| `DATABASE_URL`      | Connection URL, only for running without Docker            |
-
-Avoid `@`, `:`, `/` and `#` in the database password, because they can break the connection URL.
-
-**Do not commit `.env` to GitHub.** It contains secrets and environment-specific configuration.
-
-## Run With Docker
-
-You need Docker with Docker Compose.
+Set the required application and PostgreSQL variables in `.env`, including `API_KEY`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DB_USER`, `DB_PASSWORD`, and `API_PORT`. Then start the services:
 
 ```bash
-git clone https://github.com/Elizabeth102007/Clinical-Scheduling-API.git
-cd Clinical-Scheduling-API
-cp .env.example .env   # fill in your values
-docker compose up --build
+docker compose up --build -d
 ```
 
-The API is available at `http://localhost:<API_PORT>` and the docs at `http://localhost:<API_PORT>/docs`.
+Apply the schema migration:
 
-To sync code changes into the container while developing:
+```bash
+docker compose exec api alembic -x target=local upgrade head
+```
+
+The API is available at `http://localhost:<API_PORT>` and the interactive documentation at `http://localhost:<API_PORT>/docs`. The Compose database is published on host port `5433` and listens on port `5432` inside the Docker network. The API container connects to the database service at `db:5432`.
+
+For development with Compose Watch:
 
 ```bash
 docker compose up --watch
 ```
 
-The setup includes:
+The PostgreSQL data is stored in a named volume. The initialization script that creates the application database user runs when the database volume is first initialized; changing the related environment variables does not automatically modify an already-initialized volume.
 
-* A multi-stage image that runs the API as a non-root user
-* PostgreSQL 16 with a persistent volume
-* A separate database user for the application
-* A database health check that the API waits for before starting
+## Environment variables
 
-The user creation script only runs when the database volume is empty. Changing `DB_USER` or `DB_PASSWORD` later does not update an existing database.
+| Variable | Purpose |
+|---|---|
+| `APP_NAME` | FastAPI application title |
+| `ENVIRONMENT` | `development`, `production`, or `testing` |
+| `API_KEY` | Secret required in the `X-Api-Key` header |
+| `PORT` | Port used by `run.py` (default `8080`) |
+| `API_PORT` | Host port published by Docker Compose |
+| `DATABASE_URL` | Database URL used by the local application and local Alembic target |
+| `POSTGRES_DB` | PostgreSQL database name for Compose |
+| `POSTGRES_USER` | PostgreSQL administrator username for Compose |
+| `POSTGRES_PASSWORD` | PostgreSQL administrator password for Compose |
+| `DB_USER` | Application database username for Compose |
+| `DB_PASSWORD` | Application database password for Compose |
+| `DB_POOL_SIZE` | SQLAlchemy connection pool size |
+| `DB_MAX_OVERFLOW` | Additional connections above the pool size |
+| `LOG_LEVEL` | Logging threshold |
+| `LOG_FORMAT` | `text` or `json` |
 
-## Run Without Docker
+Use URL-encoded credentials when a database password contains characters that have special meaning in a URL. Keep `.env` and `.env.render` out of version control.
 
-### Installation
-
-Clone the repository and enter the project directory:
-
-```bash
-git clone https://github.com/Elizabeth102007/Clinical-Scheduling-API.git
-cd Clinical-Scheduling-API
-```
-
-Create and activate a virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-Activate it according to your operating system.
-
-Install the project dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-The project includes a `requirements.txt` file containing the required Python dependencies.
-
-### Database Setup
-
-Make sure PostgreSQL is running and that the database specified in `DATABASE_URL` exists.
-
-
-
-### How To Run
-
-The project uses the FastAPI CLI:
-
-```bash
-fastapi dev app/main.py
-```
-
-The API will be available locally at:
+## Project structure
 
 ```text
-http://127.0.0.1:8000
+Clinical-Scheduling-API/
+├── app/
+│   ├── middleware/
+│   │   └── request_logging.py
+│   ├── routers/
+│   │   ├── appointments.py
+│   │   └── patients.py
+│   ├── config.py
+│   ├── database.py
+│   ├── logging_config.py
+│   ├── main.py
+│   ├── models.py
+│   └── schemas.py
+├── alembic/
+│   ├── versions/
+│   │   └── 529e6edfe49c_baseline_schema.py
+│   └── env.py
+├── docker/
+│   └── init/
+│       └── 01-create-app-user.sql
+├── .env.example
+├── .dockerignore
+├── .gitignore
+├── alembic.ini
+├── compose.yaml
+├── Dockerfile
+├── LATER.md
+├── requirements.txt
+├── run.py
+└── README.md
 ```
 
-Interactive API documentation is available at:
+## HTTP status codes
 
-```text
-http://127.0.0.1:8000/docs
-```
+The API uses standard HTTP responses, including `200 OK` for successful reads and updates, `201 Created` for creation, `204 No Content` for deletion, `401 Unauthorized` for missing or invalid API keys, `404 Not Found` for missing resources, and `422 Unprocessable Entity` for request validation failures.
 
-Deployed API(docs) available at:
+## Deployment
+
+The previously configured API documentation URL is:
+
 https://clinical-scheduling-api.onrender.com/docs
 
-The Swagger UI can be used to test the endpoints and provide the required API key.
-
-## Database Migrations
-
-The schema is managed with Alembic. Tables are not created at app startup.
-Every command needs a target: `-x target=local` or `-x target=render`.
-
-**Docker**
-```bash
-docker compose up --build -d
-docker compose exec api alembic -x target=local upgrade head
-```
-
-**Without Docker**
-```bash
-alembic -x target=local upgrade head
-```
-
-**Render** (run from your machine)
-Create `.env.render` (never commit it):
-```
-RENDER_DATABASE_URL=<external database URL from Render>
-```
-```bash
-alembic -x target=render upgrade head
-```
-
-**New migration** (run on your machine so the file is saved in the repo)
-```bash
-alembic -x target=local revision --autogenerate -m "describe change"
-```
-Review the file before applying it. If using the Compose database,
-`DATABASE_URL` must point to `localhost:5433`.
-
-**Existing tables created before Alembic:** if they match the baseline
-exactly, run `stamp head` once instead of `upgrade head`.
-
-## HTTP Status Codes
-
-The API uses standard HTTP status codes to communicate the result of requests:
-
-* `200 OK` — successful retrieval or update
-* `201 Created` — resource successfully created
-* `204 No Content` — resource successfully deleted
-* `401 Unauthorized` — invalid or missing API key
-* `404 Not Found` — requested resource does not exist
-* `422 Unprocessable Entity` — request data failed validation
-
-## Topics Covered
-
-* FastAPI
-* REST API development
-* CRUD operations
-* PostgreSQL
-* SQLModel
-* SQLAlchemy
-* Asynchronous database operations
-* `AsyncSession`
-* Pydantic/SQLModel validation
-* Request and response schemas
-* API-key authentication
-* FastAPI dependencies
-* `APIRouter`
-* Query parameters
-* Path parameters
-* Pagination
-* Foreign keys
-* HTTP status codes
-* `HTTPException`
-* Environment variables
-* Application lifespan
-* Database initialization
-* Modular backend architecture
-
-## Key Concepts Demonstrated
-
-* **Router separation:** Patient and appointment endpoints are separated into different router modules.
-* **Dependency injection:** Database sessions and authentication are provided through FastAPI dependencies.
-* **Async database access:** Database operations use `AsyncSession` and `await`.
-* **Schema separation:** Create, read, and update schemas serve different API responsibilities.
-* **Persistent storage:** Data is stored in PostgreSQL rather than an in-memory Python collection.
-* **Pagination:** Large collections can be retrieved using `offset` and `limit`.
-* **Resource validation:** Appointments verify that their referenced patient exists before creation.
-* **Authentication:** A reusable API-key dependency protects the API.
-* **Configuration management:** Sensitive values such as database credentials and API keys are loaded from environment variables.
-
-## Future Improvements
-
-* Add user accounts and role-based authentication
-* Replace API-key authentication with JWT authentication
-* Add doctor management
-* Add appointment conflict detection
-* Prevent overlapping appointments
-* Add automated tests with Pytest
-* Add structured logging
-* Add centralized exception handling
+For a deployment, configure the required application environment variables in the hosting platform. Apply database migrations deliberately using the Render Alembic target described above; do not assume application startup creates or upgrades tables.

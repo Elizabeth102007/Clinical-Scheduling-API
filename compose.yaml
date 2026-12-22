@@ -10,6 +10,8 @@ services:
         ENVIRONMENT: ${ENVIRONMENT}
         DB_POOL_SIZE: ${DB_POOL_SIZE}
         DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW}
+        LOG_LEVEL: ${LOG_LEVEL:-INFO}
+        LOG_FORMAT: ${LOG_FORMAT:-text}
       depends_on:
         db:
           condition: service_healthy  
